@@ -1,4 +1,4 @@
-module log
+module git.ydncloud.com/go/log.git
 
 go 1.17
 
