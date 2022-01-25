@@ -1,0 +1,203 @@
+package log
+
+import (
+	_ "embed"
+	"fmt"
+	"github.com/natefinch/lumberjack"
+	"github.com/unknwon/goconfig"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// error logger
+var myLogger *zap.SugaredLogger
+
+//go:embed Shanghai
+var shanghai []byte
+var levelMap = map[string]zapcore.Level{
+	"debug":  zapcore.DebugLevel,
+	"info":   zapcore.InfoLevel,
+	"warn":   zapcore.WarnLevel,
+	"error":  zapcore.ErrorLevel,
+	"dpanic": zapcore.DPanicLevel,
+	"panic":  zapcore.PanicLevel,
+	"fatal":  zapcore.FatalLevel,
+}
+
+func getLoggerLevel(lvl string) zapcore.Level {
+	if level, ok := levelMap[lvl]; ok {
+		return level
+	}
+	return zapcore.InfoLevel
+}
+
+const (
+	tm_fmt = "2006-01-02 15:04:05.000"
+)
+
+var Loc *time.Location
+var ProcName string
+var Sn string
+
+func init() {
+	var loc *time.Location
+
+	loc, err := time.LoadLocationFromTZData("Shanghai", shanghai)
+	if err != nil {
+		fmt.Printf("failed to load tz data form static resource. err:%v\n", err)
+	} else {
+		Loc = loc
+	}
+
+	fmt.Printf("got location: %s\n", loc.String())
+
+	softDir := "."
+	if dir, err := os.Getwd(); err != nil {
+		softDir = dir
+	}
+	if x := os.Getenv("BaseDir"); x != "" {
+		softDir = x
+	}
+	ProcName = filepath.Base(os.Args[0])
+	extName := filepath.Ext(ProcName)
+	if extName != "" {
+		ProcName = strings.ReplaceAll(ProcName, extName, "")
+	}
+	//if len(os.Args)>1{
+	//	procName = fmt.Sprintf("%s_%s", procName, os.Args[1])
+	//}
+	for _, a := range os.Args[1:] {
+		if !strings.HasPrefix(a, "-") {
+			ProcName += fmt.Sprintf("_%s", a)
+		}
+	}
+	pid := os.Getpid()
+	fileName := fmt.Sprintf("%s/logs/%s_%s_%d.log", softDir, ProcName, time.Now().Local().Format("20060102"), pid)
+	fmt.Println("当前日志文件：", fileName)
+	hook := lumberjack.Logger{
+		Filename:   fileName, // 日志文件路径
+		MaxSize:    8,        // 每个日志文件保存的最大尺寸 单位：M
+		MaxBackups: 15,       // 日志文件最多保存多少个备份
+		MaxAge:     3,        // 文件最多保存多少天
+		Compress:   true,     // 是否压缩
+	}
+
+	encoderConfig := zapcore.EncoderConfig{
+		TimeKey:       "time",
+		LevelKey:      "level",
+		NameKey:       "logger",
+		CallerKey:     "linenum",
+		MessageKey:    "msg",
+		StacktraceKey: "stacktrace",
+		LineEnding:    zapcore.DefaultLineEnding,
+		EncodeLevel:   zapcore.CapitalLevelEncoder, //控制台彩色日志输出
+		EncodeTime: func(t time.Time, enc zapcore.PrimitiveArrayEncoder) {
+			enc.AppendString(t.In(loc).Format(tm_fmt))
+		},
+		//EncodeTime:     zapcore.TimeEncoderOfLayout("2006-01-02 15:04:05.000"), //时间格式
+		EncodeDuration: zapcore.SecondsDurationEncoder, // 时间精度？
+		EncodeCaller:   zapcore.ShortCallerEncoder,     // 短路径编码器
+		EncodeName:     zapcore.FullNameEncoder,
+	}
+
+	//windows下大写DEBUG等标签展示
+	if runtime.GOOS == "windows" {
+		encoderConfig.EncodeLevel = zapcore.CapitalLevelEncoder
+	}
+
+	// 设置日志级别
+	lvl := "info"
+	if cfg, err := goconfig.LoadConfigFile(softDir + "/conf.ini"); err == nil {
+		lvl, _ = cfg.GetValue("config", "log_level")
+	}
+	atomicLevel := zap.NewAtomicLevel()
+	atomicLevel.SetLevel(getLoggerLevel(lvl))
+
+	core := zapcore.NewCore(
+		zapcore.NewConsoleEncoder(encoderConfig),                                        // 日志格式
+		zapcore.NewMultiWriteSyncer(zapcore.AddSync(os.Stdout), zapcore.AddSync(&hook)), // 打印到控制台和文件
+		atomicLevel, // 日志级别
+	)
+
+	//日志级别=debug时，
+	if lvl == "debug" {
+		caller := zap.AddCaller()           //开启开发模式，堆栈跟踪
+		development := zap.AddCallerSkip(1) //开启文件及行号
+		logger := zap.New(core, caller, development)
+		myLogger = logger.Sugar()
+	} else {
+		logger := zap.New(core)
+		myLogger = logger.Sugar()
+	}
+}
+
+//兼容 log.Println [INFO]级别
+func Println(args ...interface{}) {
+	myLogger.Info(args...)
+}
+
+//兼容 log.Printf [INFO]级别
+func Printf(template string, args ...interface{}) {
+	myLogger.Infof(template, args...)
+}
+
+func Debug(args ...interface{}) {
+	myLogger.Debug(args...)
+}
+
+func Debugf(template string, args ...interface{}) {
+	myLogger.Debugf(template, args...)
+}
+
+func Info(args ...interface{}) {
+	myLogger.Info(args...)
+}
+
+func Infof(template string, args ...interface{}) {
+	myLogger.Infof(template, args...)
+}
+
+func Warn(args ...interface{}) {
+	myLogger.Warn(args...)
+}
+
+func Warnf(template string, args ...interface{}) {
+	myLogger.Warnf(template, args...)
+}
+
+func Error(args ...interface{}) {
+	myLogger.Error(args...)
+}
+
+func Errorf(template string, args ...interface{}) {
+	myLogger.Errorf(template, args...)
+}
+
+func DPanic(args ...interface{}) {
+	myLogger.DPanic(args...)
+}
+
+func DPanicf(template string, args ...interface{}) {
+	myLogger.DPanicf(template, args...)
+}
+
+func Panic(args ...interface{}) {
+	myLogger.Panic(args...)
+}
+
+func Panicf(template string, args ...interface{}) {
+	myLogger.Panicf(template, args...)
+}
+
+func Fatal(args ...interface{}) {
+	myLogger.Fatal(args...)
+}
+
+func Fatalf(template string, args ...interface{}) {
+	myLogger.Fatalf(template, args...)
+}
