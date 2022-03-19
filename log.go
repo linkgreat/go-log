@@ -43,6 +43,7 @@ const (
 var Loc *time.Location
 var ProcName string
 var Sn string
+var BJ *time.Location
 
 func init() {
 	var loc *time.Location
@@ -52,6 +53,7 @@ func init() {
 		fmt.Printf("failed to load tz data form static resource. err:%v\n", err)
 	} else {
 		Loc = loc
+		BJ = loc
 	}
 
 	fmt.Printf("got location: %s\n", loc.String())
