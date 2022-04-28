@@ -99,8 +99,7 @@ func init() {
 	atomicLevel := zap.NewAtomicLevel()
 	atomicLevel.SetLevel(getLoggerLevel(lvl))
 	var writeSyncer zapcore.WriteSyncer
-	if v := os.Getenv("LOG_FILE"); v == "1" {
-
+	if v := os.Getenv("LOG_NOFILE"); len(v) == 0 || v == "0" {
 		ProcName = filepath.Base(os.Args[0])
 		extName := filepath.Ext(ProcName)
 		if extName != "" {
