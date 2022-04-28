@@ -58,37 +58,6 @@ func init() {
 
 	fmt.Printf("got location: %s\n", loc.String())
 
-	softDir := "."
-	if dir, err := os.Getwd(); err != nil {
-		softDir = dir
-	}
-	if x := os.Getenv("BaseDir"); x != "" {
-		softDir = x
-	}
-	ProcName = filepath.Base(os.Args[0])
-	extName := filepath.Ext(ProcName)
-	if extName != "" {
-		ProcName = strings.ReplaceAll(ProcName, extName, "")
-	}
-	//if len(os.Args)>1{
-	//	procName = fmt.Sprintf("%s_%s", procName, os.Args[1])
-	//}
-	for _, a := range os.Args[1:] {
-		if !strings.HasPrefix(a, "-") {
-			ProcName += fmt.Sprintf("_%s", a)
-		}
-	}
-	pid := os.Getpid()
-	fileName := fmt.Sprintf("%s/logs/%s_%s_%d.log", softDir, ProcName, time.Now().Local().Format("20060102"), pid)
-	fmt.Println("当前日志文件：", fileName)
-	hook := lumberjack.Logger{
-		Filename:   fileName, // 日志文件路径
-		MaxSize:    8,        // 每个日志文件保存的最大尺寸 单位：M
-		MaxBackups: 15,       // 日志文件最多保存多少个备份
-		MaxAge:     3,        // 文件最多保存多少天
-		Compress:   true,     // 是否压缩
-	}
-
 	encoderConfig := zapcore.EncoderConfig{
 		TimeKey:       "time",
 		LevelKey:      "level",
@@ -111,19 +80,58 @@ func init() {
 	if runtime.GOOS == "windows" {
 		encoderConfig.EncodeLevel = zapcore.CapitalLevelEncoder
 	}
-
+	softDir := "."
+	if dir, err := os.Getwd(); err != nil {
+		softDir = dir
+	}
+	if x := os.Getenv("BaseDir"); x != "" {
+		softDir = x
+	}
 	// 设置日志级别
 	lvl := "info"
 	if cfg, err := goconfig.LoadConfigFile(softDir + "/conf.ini"); err == nil {
 		lvl, _ = cfg.GetValue("config", "log_level")
 	}
+	if v := os.Getenv("LOG_LEVEL"); len(v) > 0 {
+		lvl = v
+	}
+
 	atomicLevel := zap.NewAtomicLevel()
 	atomicLevel.SetLevel(getLoggerLevel(lvl))
+	var writeSyncer zapcore.WriteSyncer
+	if v := os.Getenv("LOG_FILE"); v == "1" {
 
+		ProcName = filepath.Base(os.Args[0])
+		extName := filepath.Ext(ProcName)
+		if extName != "" {
+			ProcName = strings.ReplaceAll(ProcName, extName, "")
+		}
+		//if len(os.Args)>1{
+		//	procName = fmt.Sprintf("%s_%s", procName, os.Args[1])
+		//}
+		for _, a := range os.Args[1:] {
+			if !strings.HasPrefix(a, "-") {
+				ProcName += fmt.Sprintf("_%s", a)
+			}
+		}
+		pid := os.Getpid()
+		fileName := fmt.Sprintf("%s/logs/%s_%s_%d.log", softDir, ProcName, time.Now().Local().Format("20060102"), pid)
+		fmt.Println("当前日志文件：", fileName)
+		hook := lumberjack.Logger{
+			Filename:   fileName, // 日志文件路径
+			MaxSize:    8,        // 每个日志文件保存的最大尺寸 单位：M
+			MaxBackups: 15,       // 日志文件最多保存多少个备份
+			MaxAge:     3,        // 文件最多保存多少天
+			Compress:   true,     // 是否压缩
+		}
+		zapcore.NewMultiWriteSyncer(zapcore.AddSync(os.Stdout), zapcore.AddSync(&hook))
+	} else {
+		writeSyncer = zapcore.NewMultiWriteSyncer(zapcore.AddSync(os.Stdout))
+	}
 	core := zapcore.NewCore(
-		zapcore.NewConsoleEncoder(encoderConfig),                                        // 日志格式
-		zapcore.NewMultiWriteSyncer(zapcore.AddSync(os.Stdout), zapcore.AddSync(&hook)), // 打印到控制台和文件
-		atomicLevel, // 日志级别
+		zapcore.NewConsoleEncoder(encoderConfig), // 日志格式
+		writeSyncer,                              // 打印到控制台和文件
+		atomicLevel,                              // 日志级别
 	)
 
 	//日志级别=debug时，
