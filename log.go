@@ -123,7 +123,7 @@ func init() {
 			MaxAge:     3,        // 文件最多保存多少天
 			Compress:   true,     // 是否压缩
 		}
-		zapcore.NewMultiWriteSyncer(zapcore.AddSync(os.Stdout), zapcore.AddSync(&hook))
+		writeSyncer = zapcore.NewMultiWriteSyncer(zapcore.AddSync(os.Stdout), zapcore.AddSync(&hook))
 	} else {
 		writeSyncer = zapcore.NewMultiWriteSyncer(zapcore.AddSync(os.Stdout))
 	}
