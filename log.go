@@ -55,8 +55,9 @@ func init() {
 		Loc = loc
 		BJ = loc
 	}
-
-	fmt.Printf("got location: %s\n", loc.String())
+	if v := os.Getenv("LOG_DEBUG"); v == "1" {
+		fmt.Printf("got location: %s\n", loc.String())
+	}
 
 	encoderConfig := zapcore.EncoderConfig{
 		TimeKey:       "time",
@@ -115,7 +116,9 @@ func init() {
 		}
 		pid := os.Getpid()
 		fileName := fmt.Sprintf("%s/logs/%s_%s_%d.log", softDir, ProcName, time.Now().Local().Format("20060102"), pid)
-		fmt.Println("当前日志文件：", fileName)
+		if vv := os.Getenv("LOG_DEBUG"); vv == "1" {
+			fmt.Println("当前日志文件：", fileName)
+		}
 		hook := lumberjack.Logger{
 			Filename:   fileName, // 日志文件路径
 			MaxSize:    8,        // 每个日志文件保存的最大尺寸 单位：M
