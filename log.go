@@ -2,12 +2,14 @@ package log
 
 import (
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"github.com/natefinch/lumberjack"
 	"github.com/unknwon/goconfig"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -81,13 +83,27 @@ func init() {
 	if runtime.GOOS == "windows" {
 		encoderConfig.EncodeLevel = zapcore.CapitalLevelEncoder
 	}
-	softDir := "."
-	if dir, err := os.Getwd(); err != nil {
+	var pathInfo = struct {
+		DefaultDir string `json:"defaultDir"`
+		WorkDir    string `json:"workDir"`
+		BaseDir    string `json:"baseDir"`
+		Actual     string `json:"actual"`
+	}{
+		DefaultDir: path.Dir(os.Args[0]),
+	}
+	softDir := pathInfo.DefaultDir
+	if dir, e := os.Getwd(); e == nil {
+		pathInfo.WorkDir = dir
 		softDir = dir
 	}
 	if x := os.Getenv("BaseDir"); x != "" {
+		pathInfo.BaseDir = x
 		softDir = x
 	}
+	pathInfo.Actual = softDir
+	tmpBin, _ := json.Marshal(pathInfo)
+	fmt.Printf("current log path info: %s\n", string(tmpBin))
+
 	// 设置日志级别
 	lvl := "info"
 	if cfg, err := goconfig.LoadConfigFile(softDir + "/conf.ini"); err == nil {
