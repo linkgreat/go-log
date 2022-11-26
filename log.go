@@ -125,13 +125,17 @@ func init() {
 		//if len(os.Args)>1{
 		//	procName = fmt.Sprintf("%s_%s", procName, os.Args[1])
 		//}
+		logSubPath := ProcName
+
 		for _, a := range os.Args[1:] {
 			if !strings.HasPrefix(a, "-") {
+				logSubPath = path.Join(logSubPath, a)
 				ProcName += fmt.Sprintf("_%s", a)
 			}
 		}
 		pid := os.Getpid()
-		fileName := fmt.Sprintf("%s/logs/%s_%s_%d.log", softDir, ProcName, time.Now().Local().Format("20060102"), pid)
+		logPath := path.Join(softDir, "logs", logSubPath)
+		fileName := fmt.Sprintf("%s/%s_%s_%d.log", logPath, ProcName, time.Now().Local().Format("20060102_150405"), pid)
 		if vv := os.Getenv("LOG_DEBUG"); vv == "1" {
 			fmt.Println("当前日志文件：", fileName)
 		}
