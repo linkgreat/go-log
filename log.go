@@ -135,16 +135,17 @@ func init() {
 		}
 		pid := os.Getpid()
 		logPath := path.Join(softDir, "logs", logSubPath)
-		fileName := fmt.Sprintf("%s/%s_%s_%d.log", logPath, ProcName, time.Now().Local().Format("20060102_150405"), pid)
+		fileName := fmt.Sprintf("%s/%s_%s_%d.log", logPath, ProcName, time.Now().In(loc).Format("20060102_150405"), pid)
+		fileName = fmt.Sprintf("%s/%s.log", logPath, ProcName)
 		if vv := os.Getenv("LOG_DEBUG"); vv == "1" {
 			fmt.Println("当前日志文件：", fileName)
 		}
 		hook := lumberjack.Logger{
 			Filename:   fileName, // 日志文件路径
-			MaxSize:    8,        // 每个日志文件保存的最大尺寸 单位：M
-			MaxBackups: 15,       // 日志文件最多保存多少个备份
-			MaxAge:     3,        // 文件最多保存多少天
-			Compress:   true,     // 是否压缩
+			MaxSize:    1,        // 每个日志文件保存的最大尺寸 单位：M
+			MaxBackups: 500,      // 日志文件最多保存多少个备份
+			MaxAge:     60,       // 文件最多保存多少天
+			Compress:   false,    // 是否压缩
 		}
 		writeSyncer = zapcore.NewMultiWriteSyncer(zapcore.AddSync(os.Stdout), zapcore.AddSync(&hook))
 	} else {
@@ -168,12 +169,12 @@ func init() {
 	}
 }
 
-//兼容 log.Println [INFO]级别
+// 兼容 log.Println [INFO]级别
 func Println(args ...interface{}) {
 	myLogger.Info(args...)
 }
 
-//兼容 log.Printf [INFO]级别
+// 兼容 log.Printf [INFO]级别
 func Printf(template string, args ...interface{}) {
 	myLogger.Infof(template, args...)
 }
