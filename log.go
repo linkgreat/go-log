@@ -46,10 +46,22 @@ var Loc *time.Location
 var ProcName string
 var Sn string
 var BJ *time.Location
+var Silent = false
 
+func IsSilent() bool {
+	if v := os.Getenv("LOG_SILENT"); v == "1" {
+		return true
+	}
+	return Silent
+}
 func init() {
 	var loc *time.Location
+	if v := os.Getenv("LOG_SILENT"); v == "1" {
+		Silent = true
+	}
+	if v := os.Getenv("LOG_SILENT"); v == "1" {
 
+	}
 	loc, err := time.LoadLocationFromTZData("Shanghai", shanghai)
 	if err != nil {
 		fmt.Printf("failed to load tz data form static resource. err:%v\n", err)
@@ -102,7 +114,9 @@ func init() {
 	}
 	pathInfo.Actual = softDir
 	tmpBin, _ := json.Marshal(pathInfo)
-	fmt.Printf("current log path info: %s\n", string(tmpBin))
+	if !IsSilent() {
+		fmt.Printf("current log path info: %s\n", string(tmpBin))
+	}
 
 	// 设置日志级别
 	lvl := "info"
@@ -116,7 +130,9 @@ func init() {
 	atomicLevel := zap.NewAtomicLevel()
 	atomicLevel.SetLevel(getLoggerLevel(lvl))
 	var writeSyncer zapcore.WriteSyncer
-	if v := os.Getenv("LOG_NOFILE"); len(v) == 0 || v == "0" {
+	if IsSilent() {
+		writeSyncer = zapcore.NewMultiWriteSyncer()
+	} else if v := os.Getenv("LOG_NOFILE"); len(v) == 0 || v == "0" {
 		ProcName = filepath.Base(os.Args[0])
 		extName := filepath.Ext(ProcName)
 		if extName != "" {
