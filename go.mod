@@ -1,4 +1,4 @@
-module git.ydncloud.com/go/log
+module github.com/linkgreat/go-log
 
 go 1.17
 
